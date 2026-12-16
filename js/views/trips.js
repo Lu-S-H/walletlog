@@ -12,7 +12,6 @@ import { openFormSheet } from './form.js';
 
 // 旅程頁的畫面狀態：只看哪個類別、底下的「花費類別」有沒有展開（換旅程就恢復成全部、收起）
 let view = { trip: null, cat: null, open: false };
-const catOrder = (r) => TRIP_CATS.findIndex((c) => c[0] === tripCat(r));
 
 const fmtAmt = (n) => fmt(n, Number.isInteger(n) ? 0 : 2);
 
@@ -68,8 +67,8 @@ function detailPage(el, id) {
     return;
   }
   const tt = tripTotals(trip);
-  // 依類別排（食、衣、住、行、樂、其他），同類別內新的日期在前
-  const recs = [...(trip.records || [])].sort((a, b) => catOrder(a) - catOrder(b) || (a.date !== b.date ? (a.date < b.date ? 1 : -1) : 0));
+  // 依登錄時間排，最新登錄的在前（新紀錄一律接在陣列最後，編輯不改變位置，所以陣列順序就是登錄順序）
+  const recs = [...(trip.records || [])].reverse();
   const curs = [...tt.byCurrency.entries()];
   if (view.trip !== id) view = { trip: id, cat: null, open: false };
   const shown = view.cat ? recs.filter((r) => tripCat(r) === view.cat) : recs;
