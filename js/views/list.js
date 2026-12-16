@@ -47,7 +47,7 @@ export function renderList(el) {
         </div>
         <div class="spark">
           <div class="spark-head"><span>每日支出</span>
-            <span>${max > 0 ? `最高 ${Number(curMonth.slice(5))}/${maxDay} · ${money(max)}` : ''}${tot.refund ? `　已扣退款 ${money(tot.refund)}` : ''}</span></div>
+            <span>${max > 0 ? `最高 ${Number(curMonth.slice(5))}/${maxDay} · ${money(max)}` : ''}${tot.refund ? `　已扣抵／退款 ${money(tot.refund)}` : ''}</span></div>
           <div class="spark-bars">
             ${daily.map((v, i) => {
               const date = `${curMonth}-${String(i + 1).padStart(2, '0')}`;

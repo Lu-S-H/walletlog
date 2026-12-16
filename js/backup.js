@@ -3,6 +3,7 @@ import { groupOf, TYPE_LABEL } from './categories.js';
 import { APP_NAME, BACKUP_REMIND_DAYS } from './config.js';
 import { COLLECTIONS } from './db.js';
 import { convertLegacy, isLegacyBackup } from './legacy.js';
+import { offsetOf } from './ledger.js';
 import { IMPORT_APP as SALARY_IMPORT_APP } from './salary.js';
 import { importSalaryHistory } from './salaryImport.js';
 import * as store from './store.js';
@@ -96,10 +97,11 @@ export async function exportCSV() {
   }
   const s = state.settings;
   const rows = [
-    ['日期', '類型', '分類', '大類', '備註', '金額', '付款方式', '標籤'],
+    ['日期', '類型', '分類', '大類', '備註', '金額', '付款方式', '標籤', '扣抵', '實付'],
     ...state.transactions.map((t) => [
       t.date, TYPE_LABEL[t.type], t.category, t.type === 'income' ? '' : groupOf(s, t.category),
       t.note, t.type === 'expense' ? -t.amount : t.amount, t.payment, (t.tags || []).join(' '),
+      offsetOf(t) || '', t.type === 'expense' ? offsetOf(t) - t.amount : '',
     ]),
   ];
   await deliverFiles([new File([csv(rows)], `${APP_NAME}-明細-${todayStr()}.csv`, { type: 'text/csv' })]);
@@ -114,6 +116,7 @@ const RULES = {
   transactions: ['明細', {
     id: isStr, date: isValidDateStr, type: (v) => ['expense', 'income', 'refund'].includes(v),
     category: isStr, note: isText, amount: (v) => isNum(v) && v > 0, payment: isText, tags: Array.isArray,
+    offset: (v, rec) => v === undefined || (isNum(v) && v > 0 && v <= rec.amount), // 扣抵（選填），不能超過支出
   }],
   salarySlips: ['薪資單', { id: isStr }],
   monthlySummaries: ['月度彙總', { month: isStr, expense: isNum, income: isNum }],
@@ -124,7 +127,7 @@ const RULES = {
   badmintonRecords: ['羽球收支', { id: isStr }],
   badmintonMembers: ['羽球會員', { id: isStr }],
 };
-const FIELD_NAMES = { id: '編號', date: '日期', type: '類型', category: '分類', note: '備註', amount: '金額', payment: '付款方式', tags: '標籤', month: '月份', expense: '支出', income: '收入' };
+const FIELD_NAMES = { id: '編號', date: '日期', type: '類型', category: '分類', note: '備註', amount: '金額', offset: '扣抵', payment: '付款方式', tags: '標籤', month: '月份', expense: '支出', income: '收入' };
 
 /** 回傳 { data, info } 或 { error: '白話的錯誤說明' }；info.legacy 有值代表是電腦版備份 */
 export function validateBackup(text) {
@@ -161,7 +164,7 @@ export function validateBackup(text) {
         return;
       }
       for (const [field, ok] of Object.entries(rules)) {
-        if (!ok(rec[field])) problems.push(`第 ${i + 1} 筆${label}的「${FIELD_NAMES[field] || field}」不正確`);
+        if (!ok(rec[field], rec)) problems.push(`第 ${i + 1} 筆${label}的「${FIELD_NAMES[field] || field}」不正確`);
       }
     });
     const key = COLLECTIONS[name];

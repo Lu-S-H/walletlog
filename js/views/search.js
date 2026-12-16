@@ -49,7 +49,7 @@ export function openSearch() {
         setHTML(
           sum,
           active
-            ? html`<b>${fmt(hits.length)}</b> 筆　支出 <b class="num">${fmt(tot.expense)}</b>${tot.refund ? html`　退款 <b class="num inc">${fmt(tot.refund)}</b>` : ''}　收入 <b class="num inc">${fmt(tot.income)}</b>`
+            ? html`<b>${fmt(hits.length)}</b> 筆　支出 <b class="num">${fmt(tot.expense)}</b>${tot.refund ? html`　扣抵／退款 <b class="num inc">${fmt(tot.refund)}</b>` : ''}　收入 <b class="num inc">${fmt(tot.income)}</b>`
             : html`<span class="note">輸入關鍵字或選擇條件</span>`,
         );
         const shown = active ? hits.slice(-SHOW_MAX) : [];

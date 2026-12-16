@@ -1,4 +1,4 @@
-// 收支計算。退款從支出扣除、不算收入；固定支出／旅行／羽球是獨立帳，不在這裡計算。
+// 收支計算。退款與扣抵都從支出扣除、不算收入；固定支出／旅行／羽球是獨立帳，不在這裡計算。
 import { tripTotals } from './books.js';
 import { groupOf } from './categories.js';
 import { state } from './store.js';
@@ -8,22 +8,29 @@ export function txOfMonth(month) {
   return state.transactions.filter((t) => t.date.startsWith(month));
 }
 
-/** { expense: 支出總額, refund: 退款總額, net: 支出−退款, income } */
+/** 支出當下的扣抵（折扣、點數兌換）。支出的 amount 是原金額，扣抵另外存在 offset（沒有扣抵就沒有這個欄位） */
+export function offsetOf(t) {
+  return t.type === 'expense' ? t.offset || 0 : 0;
+}
+
+/** { expense: 支出總額（原金額）, refund: 扣抵＋退款總額, net: 支出−扣抵−退款, income } */
 export function totals(list) {
   let expense = 0;
   let refund = 0;
   let income = 0;
   for (const t of list) {
-    if (t.type === 'expense') expense += t.amount;
-    else if (t.type === 'refund') refund += t.amount;
+    if (t.type === 'expense') {
+      expense += t.amount;
+      refund += offsetOf(t);
+    } else if (t.type === 'refund') refund += t.amount;
     else income += t.amount;
   }
   return { expense, refund, net: expense - refund, income };
 }
 
-/** 對支出的影響：支出為正、退款為負、收入為 0 */
+/** 對支出的影響：支出為正（已減掉扣抵）、退款為負、收入為 0 */
 export function expenseEffect(t) {
-  return t.type === 'expense' ? t.amount : t.type === 'refund' ? -t.amount : 0;
+  return t.type === 'expense' ? t.amount - offsetOf(t) : t.type === 'refund' ? -t.amount : 0;
 }
 
 /** 當月每天的淨支出（陣列索引 0 = 1 號） */
@@ -217,7 +224,7 @@ export function txOfPeriod(period) {
   return period.mode === 'year' ? state.transactions.filter((t) => t.date.startsWith(period.year)) : txOfMonth(period.month);
 }
 
-/** 各分類的淨支出（支出−退款）：[{ name, net, count, items }]，依淨支出由大到小 */
+/** 各分類的淨支出（支出−扣抵−退款）：[{ name, net, count, items }]，依淨支出由大到小 */
 export function categoryTotals(list) {
   const m = new Map();
   for (const t of list) {

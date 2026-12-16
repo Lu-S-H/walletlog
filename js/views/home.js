@@ -24,7 +24,7 @@ export function renderHome(el) {
   const prev = prevMonthSamePeriod(month);
   const hide = isHidden();
   const todays = list.filter((t) => t.date === today);
-  const todayNet = todays.reduce((s, t) => s + (t.type === 'expense' ? t.amount : t.type === 'refund' ? -t.amount : 0), 0);
+  const todayNet = totals(todays).net;
   const groups = groupTotals(categoryTotals(list)).filter((g) => g.net > 0).slice(0, 3);
   const quick = quickSuggestions();
   const remind = backupReminder();

@@ -184,7 +184,7 @@ function yearSummary() {
   const T = {
     fixedIncome: { kind: 'in', sign: '＋', label: '固定收入', value: income, show: money(income), delta: delta(income, prev?.income, true), note: '薪水與每日記帳的收入' },
     extraIncome: { kind: 'in', sign: '＋', label: '額外收入', value: Math.max(0, x.extraTotal), show: signedMoney(x.extraTotal), note: list(x.extra.map((e) => `${e.name} ${signedMoney(e.amount)}`)) },
-    daily: { kind: 'out', sign: '－', label: '日常支出', value: daily, show: money(daily), delta: delta(daily, prev?.net, false), note: '每日記帳（已扣退款）' },
+    daily: { kind: 'out', sign: '－', label: '日常支出', value: daily, show: money(daily), delta: delta(daily, prev?.net, false), note: '每日記帳（已扣抵／退款）' },
     fixed: { kind: 'out', sign: '－', label: '固定支出', value: x.fixedTotal, show: money(x.fixedTotal), note: list(x.fixed.map((f) => `${f.name} ${money(f.amount)}`)) },
     trip: { kind: 'out', sign: '－', label: '旅費', value: x.tripTotal, show: money(x.tripTotal), note: list(x.trips.map((t) => (t.back ? `${t.name}（花費 ${money(t.cost)}、收回 ${money(t.back)}）` : `${t.name} ${money(t.net)}`))) },
   };
@@ -448,7 +448,7 @@ function detailPage(el, { back, title, match, rerender, monthlyTitle, showIncome
       ${periodBar()}
       <div class="kpi-row" ${revealAttrs()}>
         <div class="kpi"><span class="kpi-label">支出</span><b class="kpi-val">${money(tot.net)}</b>
-          ${tot.refund ? html`<span class="delta">已扣退款 ${money(tot.refund)}</span>` : ''}</div>
+          ${tot.refund ? html`<span class="delta">已扣抵／退款 ${money(tot.refund)}</span>` : ''}</div>
         <div class="kpi"><span class="kpi-label">筆數</span><b class="kpi-val">${fmt(spend.length)}</b></div>
         <div class="kpi"><span class="kpi-label">平均每筆</span><b class="kpi-val">${spend.length ? money(Math.round(tot.net / spend.length)) : '—'}</b></div>
         <div class="kpi"><span class="kpi-label">占總支出</span><b class="kpi-val">${periodNet > 0 ? Math.round((Math.max(0, tot.net) / periodNet) * 100) : 0}%</b></div>

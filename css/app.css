@@ -181,6 +181,7 @@ main {
 .tx-row .tag { font-style: normal; color: var(--acc-text); margin-left: 6px; }
 .amt { font-size: 17px; font-weight: 700; flex: none; }
 .amt.income, .amt.refund { color: var(--inc); }
+.amt-offset { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; text-align: right; color: var(--inc); }
 
 .ci {
   width: 40px; height: 40px; flex: none; display: grid; place-items: center;
@@ -277,6 +278,22 @@ main {
 .amount-num small { font-size: 16px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-right: 6px; }
 .amount-num.empty { color: var(--muted); opacity: .6; }
 .amount-num.income, .amount-num.refund { color: var(--inc); }
+/* 支出 − 扣抵 = 實付；高度和單一金額相同，切換時下方不會跳動 */
+.amt-split { display: flex; align-items: center; gap: 4px; width: 100%; height: 53px; }
+.amt-box {
+  flex: 1 1 0; min-width: 0; height: 100%; padding: 4px 10px; border: 0; border-radius: 14px;
+  background: var(--card); color: var(--text); text-align: right;
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+}
+.amt-box.on { box-shadow: inset 0 0 0 2px var(--acc); }
+.amt-box.net { background: none; padding: 4px; }
+.amt-label { font-size: 12px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amt-val { font-size: 24px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; overflow: hidden; white-space: nowrap; }
+.amt-val.long { font-size: 16px; line-height: 1.7; }
+.amt-val.empty { color: var(--muted); opacity: .6; }
+.amt-box.off .amt-val:not(.empty) { color: var(--inc); }
+.amt-box.over .amt-label { color: var(--viz-exp); }
+.amt-op { flex: none; color: var(--muted); font-weight: 700; }
 
 .cat-grid {
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 4px;
@@ -320,10 +337,16 @@ main {
 .key:active { background: var(--track); }
 .key.done { grid-row: span 3; height: auto; background: var(--acc); color: var(--on-acc); font-size: 18px; font-weight: 800; }
 .key.done:active { opacity: .8; }
+.key.offset { display: none; font-size: 17px; font-weight: 700; }
+.key.offset.on { background: var(--seg-on); color: var(--seg-on-text); }
+.keypad.with-offset .key.done { grid-row: span 2; }
+.keypad.with-offset .key.offset { display: flex; }
 @media (max-height: 700px) {
   .key { height: 44px; font-size: 22px; }
   .keypad { gap: 6px; padding-top: var(--s2); }
   .amount-num { font-size: 40px; }
+  .amt-split { height: 44px; }
+  .amt-val { font-size: 21px; }
 }
 
 .flash { animation: shake .35s ease; }
