@@ -6,6 +6,16 @@ export const CURRENCIES = [
 ];
 export const currencyName = (c) => CURRENCIES.find((x) => x[0] === c)?.[1] || c;
 
+/** 旅行紀錄的類別（固定六類）：[名稱, 圖示] */
+export const TRIP_CATS = [['食', '🍜'], ['衣', '👕'], ['住', '🏨'], ['行', '🚆'], ['樂', '🎡'], ['其他', '🧾']];
+export const TRIP_CAT_OTHER = '其他';
+export const tripCatIcon = (name) => TRIP_CATS.find((c) => c[0] === name)?.[1] || '🧾';
+
+/** 旅行紀錄的類別；加入類別功能以前的紀錄（以及舊備份）沒有這個欄位，一律算「其他」 */
+export function tripCat(r) {
+  return TRIP_CATS.some((c) => c[0] === r.category) ? r.category : TRIP_CAT_OTHER;
+}
+
 const inYear = (d, year) => !year || (typeof d === 'string' && d.startsWith(String(year)));
 const sum = (list, f) => list.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 
@@ -16,13 +26,14 @@ export function toTWD(r) {
 
 /**
  * 旅程合計（台幣）：spend 花費、back 收回（朋友還錢、補助）、net 淨額＝花費−收回；
- * byCurrency：各幣別的外幣小計與台幣；year 有值時只算那一年的紀錄。
+ * byCurrency：各幣別的外幣小計與台幣；byCategory：各類別的花費、收回（台幣）與筆數（count 全部、spendCount 只算花費）；year 有值時只算那一年的紀錄。
  */
 export function tripTotals(trip, year = null) {
   const recs = (trip.records || []).filter((r) => inYear(r.date, year));
   let spend = 0;
   let back = 0;
   const byCurrency = new Map();
+  const byCategory = new Map();
   for (const r of recs) {
     const v = toTWD(r);
     const isBack = r.kind === 'back';
@@ -34,9 +45,18 @@ export function tripTotals(trip, year = null) {
     else c.spend += Number(r.amount) || 0;
     c.twd += isBack ? -v : v;
     byCurrency.set(cur, c);
+    const cat = tripCat(r);
+    const k = byCategory.get(cat) || { spend: 0, back: 0, count: 0, spendCount: 0 };
+    if (isBack) k.back += v;
+    else {
+      k.spend += v;
+      k.spendCount++;
+    }
+    k.count++;
+    byCategory.set(cat, k);
   }
   const dates = recs.map((r) => r.date).filter(Boolean).sort();
-  return { spend, back, net: spend - back, count: recs.length, byCurrency, from: dates[0] || null, to: dates.at(-1) || null };
+  return { spend, back, net: spend - back, count: recs.length, byCurrency, byCategory, from: dates[0] || null, to: dates.at(-1) || null };
 }
 
 /** 固定支出項目合計：total、count、last（最近一筆日期） */

@@ -1,6 +1,7 @@
 // 旅行：每個旅程一本帳；多幣別（台幣＝外幣×匯率，手動填）；可記「收回」（朋友還錢、補助），旅費算淨額。
-// 旅費依每筆紀錄的日期計入年度結餘，不計入每月收支。
-import { currencyName, CURRENCIES, toTWD, tripTotals } from '../books.js';
+// 旅費依每筆紀錄的日期計入年度結餘，不計入每月收支。每筆紀錄分成食、衣、住、行、樂、其他六類。
+import { currencyName, CURRENCIES, toTWD, TRIP_CATS, TRIP_CAT_OTHER, tripCat, tripCatIcon, tripTotals } from '../books.js';
+import { rankedBars } from '../charts.js';
 import { icon } from '../icons.js';
 import * as store from '../store.js';
 import { state } from '../store.js';
@@ -8,6 +9,10 @@ import { toast } from '../ui.js';
 import { fmt, formatShortDate, html, setHTML, todayStr, uid } from '../util.js';
 import { pageHead } from './common.js';
 import { openFormSheet } from './form.js';
+
+// 旅程頁的畫面狀態：只看哪個類別、底下的「花費類別」有沒有展開（換旅程就恢復成全部、收起）
+let view = { trip: null, cat: null, open: false };
+const catOrder = (r) => TRIP_CATS.findIndex((c) => c[0] === tripCat(r));
 
 const fmtAmt = (n) => fmt(n, Number.isInteger(n) ? 0 : 2);
 
@@ -63,8 +68,12 @@ function detailPage(el, id) {
     return;
   }
   const tt = tripTotals(trip);
-  const recs = [...(trip.records || [])].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : 0));
+  // 依類別排（食、衣、住、行、樂、其他），同類別內新的日期在前
+  const recs = [...(trip.records || [])].sort((a, b) => catOrder(a) - catOrder(b) || (a.date !== b.date ? (a.date < b.date ? 1 : -1) : 0));
   const curs = [...tt.byCurrency.entries()];
+  if (view.trip !== id) view = { trip: id, cat: null, open: false };
+  const shown = view.cat ? recs.filter((r) => tripCat(r) === view.cat) : recs;
+  const catRows = [...tt.byCategory.entries()].filter(([, c]) => c.spend > 0).sort((a, b) => b[1].spend - a[1].spend);
   setHTML(
     el,
     html`<header class="sub-head">
@@ -86,16 +95,36 @@ function detailPage(el, id) {
         <button type="button" class="btn-primary" data-add="spend">${icon('plus')}花費</button>
         <button type="button" class="btn-secondary" data-add="back">${icon('plus')}收回</button>
       </div>
-      ${recs.length
-        ? html`<h2 class="sec-h"><span>紀錄</span><span>${recs.length} 筆</span></h2>
-          <div class="list">${recs.map((r) => html`<button type="button" class="row tap" data-rec="${r.id}"><span class="grow">
+      <h2 class="sec-h"><span>紀錄</span><span>${shown.length} 筆</span></h2>
+      <div class="trip-filter" role="group" aria-label="只看某個類別">
+        ${[null, ...TRIP_CATS.map((c) => c[0])].map((c) => html`<button type="button" data-cat="${c || ''}" class="${c === view.cat ? 'on' : ''}" aria-pressed="${String(c === view.cat)}"><span>${c || '全部'}</span><small class="num">${c ? tt.byCategory.get(c)?.count || 0 : recs.length}</small></button>`)}</div>
+      ${shown.length
+        ? html`<div class="list">${shown.map((r) => html`<button type="button" class="row tap" data-rec="${r.id}"><span class="ci small">${tripCatIcon(tripCat(r))}</span><span class="grow">
               <span class="title">${r.note || (r.kind === 'back' ? '收回' : '花費')}${r.kind === 'back' ? html`<em class="badge refund">收回</em>` : ''}</span>
-              <span class="detail">${r.date}${r.currency && r.currency !== 'TWD' ? ` · ${r.currency} ${fmtAmt(Number(r.amount))} × ${r.rate}` : ''}</span></span>
+              <span class="detail">${tripCat(r)} · ${r.date}${r.currency && r.currency !== 'TWD' ? ` · ${r.currency} ${fmtAmt(Number(r.amount))} × ${r.rate}` : ''}</span></span>
             <span class="value strong num ${r.kind === 'back' ? 'inc' : ''}">${r.kind === 'back' ? '+' : ''}${fmt(toTWD(r))}</span></button>`)}</div>`
-        : html`<div class="empty-box"><p class="note">還沒有紀錄。花費可以用外幣記，填當時的匯率會自動換算台幣。</p></div>`}`,
+        : html`<div class="empty-box"><p class="note">${recs.length ? `「${view.cat}」沒有紀錄` : '還沒有紀錄。花費可以用外幣記，填當時的匯率會自動換算台幣。'}</p></div>`}
+      ${catRows.length
+        ? html`<details class="card ys-sheet trip-cats" ${view.open ? 'open' : ''}>
+            <summary class="ys-summary"><span class="ys-summary-t">花費類別</span>
+              <span class="ys-summary-n">各類金額與占比</span>${icon('chevronRight', 'ys-chev')}</summary>
+            ${rankedBars(catRows.map(([name, c]) => ({
+              name, icon: tripCatIcon(name), value: c.spend, share: (c.spend / tt.spend) * 100,
+              note: `${c.spendCount} 筆${c.back ? ` · 另有收回 ${fmt(c.back)}` : ''}`,
+            })))}</details>`
+        : ''}`,
   );
   el.querySelector('[data-edit]').addEventListener('click', () => editTrip(trip));
   el.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => editRecord(trip, null, b.dataset.add)));
+  el.querySelector('.trip-cats')?.addEventListener('toggle', (e) => {
+    view.open = e.target.open;
+  });
+  el.querySelectorAll('.trip-filter [data-cat]').forEach((b) =>
+    b.addEventListener('click', () => {
+      view.cat = b.dataset.cat || null;
+      detailPage(el, id);
+    }),
+  );
   el.querySelectorAll('[data-rec]').forEach((b) =>
     b.addEventListener('click', () => editRecord(trip, trip.records.find((r) => r.id === b.dataset.rec))),
   );
@@ -111,6 +140,7 @@ function editRecord(trip, rec, kind = 'spend') {
   const lastCur = rec?.currency || [...(trip.records || [])].reverse().find((r) => r.kind !== 'back')?.currency || 'TWD';
   const v0 = {
     kind: rec?.kind || kind,
+    category: rec ? tripCat(rec) : kind === 'back' ? TRIP_CAT_OTHER : '', // 新的花費要自己選，避免不小心都記成其他
     date: rec?.date || todayStr(),
     note: rec?.note || '',
     currency: lastCur,
@@ -121,6 +151,7 @@ function editRecord(trip, rec, kind = 'spend') {
     title: rec ? '編輯紀錄' : `${kind === 'back' ? '收回' : '花費'} · ${trip.name}`,
     fields: [
       { key: 'kind', type: 'seg', options: [['spend', '花費'], ['back', '收回']] },
+      { key: 'category', type: 'seg', options: TRIP_CATS.map(([c]) => [c, c]) },
       { key: 'date', label: '日期', type: 'date', required: true },
       { key: 'note', label: '說明', type: 'text', placeholder: '例如 機票、飯店、朋友還錢' },
       { key: 'currency', label: '幣別', type: 'select', options: CURRENCIES.map(([c, n]) => [c, `${c} ${n}`]) },
@@ -138,10 +169,12 @@ function editRecord(trip, rec, kind = 'spend') {
       return rate > 0 ? `約台幣 ${fmt(Math.round(amt * rate))}` : '請填匯率，才能換算成台幣。';
     },
     onSave: (v) => {
+      if (!v.category && v.kind === 'spend') return '請選擇類別（食、衣、住、行、樂、其他）。';
       if (v.currency !== 'TWD' && !(v.rate > 0)) return '外幣請填匯率（1 外幣等於多少台幣）。';
       const next = {
         ...(rec || { id: `r-${uid()}` }),
         kind: v.kind,
+        category: v.category || TRIP_CAT_OTHER,
         date: v.date,
         note: v.note,
         currency: v.currency,

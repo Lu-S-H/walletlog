@@ -726,6 +726,15 @@ main {
 .btn-secondary { gap: var(--s2); }
 .btn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin: var(--s2) 0; }
 .form-seg { margin-bottom: var(--s3); }
+/* 全部＋六個類別固定排成一列，沒有紀錄的也顯示（筆數 0） */
+.trip-filter { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 0 0 var(--s2); }
+.trip-filter button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 48px; padding: 4px 0;
+  border: 0; border-radius: 14px; background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.25;
+}
+.trip-filter small { font-size: 12px; font-weight: 500; opacity: .65; }
+.trip-filter button.on { background: var(--seg-on); color: var(--seg-on-text); }
+.trip-cats { margin-top: var(--s5); }
 .form-block + .form-block, .form-seg + .form-block { margin-top: var(--s3); }
 .icon-btn:disabled { opacity: .25; }
 
