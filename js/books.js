@@ -26,7 +26,7 @@ export function toTWD(r) {
 
 /**
  * 旅程合計（台幣）：spend 花費、back 收回（朋友還錢、補助）、net 淨額＝花費−收回；
- * byCurrency：各幣別的外幣小計與台幣；byCategory：各類別的花費、收回（台幣）與筆數（count 全部、spendCount 只算花費）；year 有值時只算那一年的紀錄。
+ * byCurrency：各幣別的外幣小計與台幣；byCategory：各類別的花費、收回、淨額（台幣）與筆數；year 有值時只算那一年的紀錄。
  */
 export function tripTotals(trip, year = null) {
   const recs = (trip.records || []).filter((r) => inYear(r.date, year));
@@ -46,12 +46,10 @@ export function tripTotals(trip, year = null) {
     c.twd += isBack ? -v : v;
     byCurrency.set(cur, c);
     const cat = tripCat(r);
-    const k = byCategory.get(cat) || { spend: 0, back: 0, count: 0, spendCount: 0 };
+    const k = byCategory.get(cat) || { spend: 0, back: 0, net: 0, count: 0 };
     if (isBack) k.back += v;
-    else {
-      k.spend += v;
-      k.spendCount++;
-    }
+    else k.spend += v;
+    k.net = k.spend - k.back;
     k.count++;
     byCategory.set(cat, k);
   }

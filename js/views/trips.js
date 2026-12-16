@@ -72,7 +72,9 @@ function detailPage(el, id) {
   const curs = [...tt.byCurrency.entries()];
   if (view.trip !== id) view = { trip: id, cat: null, open: false };
   const shown = view.cat ? recs.filter((r) => tripCat(r) === view.cat) : recs;
-  const catRows = [...tt.byCategory.entries()].filter(([, c]) => c.spend > 0).sort((a, b) => b[1].spend - a[1].spend);
+  // 各類別淨額（花費−收回），加總等於旅費淨額；收回比花費多的類別是負數，不算占比
+  const catRows = [...tt.byCategory.entries()].sort((a, b) => b[1].net - a[1].net);
+  const catSum = catRows.reduce((s, [, c]) => s + Math.max(0, c.net), 0);
   setHTML(
     el,
     html`<header class="sub-head">
@@ -106,10 +108,10 @@ function detailPage(el, id) {
       ${catRows.length
         ? html`<details class="card ys-sheet trip-cats" ${view.open ? 'open' : ''}>
             <summary class="ys-summary"><span class="ys-summary-t">花費類別</span>
-              <span class="ys-summary-n">各類金額與占比</span>${icon('chevronRight', 'ys-chev')}</summary>
+              <span class="ys-summary-n">各類淨額與占比（已扣收回）</span>${icon('chevronRight', 'ys-chev')}</summary>
             ${rankedBars(catRows.map(([name, c]) => ({
-              name, icon: tripCatIcon(name), value: c.spend, share: (c.spend / tt.spend) * 100,
-              note: `${c.spendCount} 筆${c.back ? ` · 另有收回 ${fmt(c.back)}` : ''}`,
+              name, icon: tripCatIcon(name), value: c.net, share: c.net > 0 ? (c.net / catSum) * 100 : null,
+              note: `${c.count} 筆${c.back ? ` · 花費 ${fmt(c.spend)} − 收回 ${fmt(c.back)}` : ''}`,
             })))}</details>`
         : ''}`,
   );
